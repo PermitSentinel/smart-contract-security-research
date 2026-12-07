@@ -1,14 +1,14 @@
 
-// SPDX-License-Identifier: MIT
+ // SPDX-License-Identifier: MIT
 pragma solidity 0.8.24;
 
 import "../src/ShareVaultSecure.sol";
 
 interface VmSecure {
     function deal(address account, uint256 newBalance) external;
+    function expectRevert(bytes4 revertData) external;
 }
 
-/// @notice Test actor for the secure educational vault.
 contract SecureVaultActor {
     ShareVaultSecure public immutable vault;
 
@@ -20,15 +20,27 @@ contract SecureVaultActor {
         vault.deposit{value: assets}();
     }
 
+    function depositWithMinShares(
+        uint256 assets,
+        uint256 minSharesOut
+    ) external {
+        vault.deposit{value: assets}(minSharesOut);
+    }
+
     function donate(uint256 assets) external {
         (bool success, ) = address(vault).call{value: assets}("");
         require(success, "DONATION_FAILED");
     }
 
-    function withdraw(
-        uint256 sharesToBurn
-    ) external returns (uint256) {
+    function withdraw(uint256 sharesToBurn) external returns (uint256) {
         return vault.withdraw(sharesToBurn);
+    }
+
+    function withdrawWithMinAssets(
+        uint256 sharesToBurn,
+        uint256 minAssetsOut
+    ) external returns (uint256) {
+        return vault.withdraw(sharesToBurn, minAssetsOut);
     }
 
     receive() external payable {}
@@ -40,7 +52,6 @@ contract ShareVaultSecureTest {
 
     VmSecure constant vm = VmSecure(HEVM_ADDRESS);
 
-    /// @notice A direct donation must not reduce the victim's shares to zero.
     function testDonationDoesNotZeroVictimShares() external {
         ShareVaultSecure vault = new ShareVaultSecure();
 
@@ -50,21 +61,13 @@ contract ShareVaultSecureTest {
         vm.deal(address(attacker), 1 ether + 1 wei);
         vm.deal(address(victim), 1 ether);
 
-        // Attacker establishes the initial exchange rate.
         attacker.deposit(1 wei);
-
-        // Attacker donates ETH directly to manipulate share pricing.
         attacker.donate(1 ether);
-
-        // Victim deposits 1 ETH.
         victim.deposit(1 ether);
 
         uint256 victimShares = vault.shares(address(victim));
 
-        require(
-            victimShares > 0,
-            "VICTIM_RECEIVED_ZERO_SHARES"
-        );
+        require(victimShares > 0, "VICTIM_RECEIVED_ZERO_SHARES");
 
         require(
             vault.totalSupply() ==
@@ -73,7 +76,6 @@ contract ShareVaultSecureTest {
         );
     }
 
-    /// @notice The donation attack must be loss-making for the attacker.
     function testDonationAttackIsLossMakingForAttacker() external {
         ShareVaultSecure vault = new ShareVaultSecure();
 
@@ -83,7 +85,7 @@ contract ShareVaultSecureTest {
         vm.deal(address(attacker), 1 ether + 1 wei);
         vm.deal(address(victim), 1 ether);
 
-        uint256 attackerInitialBalance = address(attacker).balance;
+        uint256 initialBalance = address(attacker).balance;
 
         attacker.deposit(1 wei);
         attacker.donate(1 ether);
@@ -91,21 +93,21 @@ contract ShareVaultSecureTest {
 
         uint256 attackerShares = vault.shares(address(attacker));
 
-        require(
-            attackerShares > 0,
-            "ATTACKER_HAS_NO_SHARES"
-        );
-
         attacker.withdraw(attackerShares);
 
         require(
-            address(attacker).balance < attackerInitialBalance,
-            "ATTACKER_DID_NOT_LOSE_VALUE"
+            address(attacker).balance == 0.5 ether + 1 wei,
+            "UNEXPECTED_ATTACKER_BALANCE"
         );
 
         require(
-            vault.totalAssets() > 0,
-            "VICTIM_ASSETS_WERE_DRAINED"
+            initialBalance - address(attacker).balance == 0.5 ether,
+            "UNEXPECTED_ATTACKER_LOSS"
+        );
+
+        require(
+            vault.totalAssets() == 1.5 ether,
+            "UNEXPECTED_REMAINING_ASSETS"
         );
 
         require(
@@ -114,8 +116,9 @@ contract ShareVaultSecureTest {
         );
     }
 
-    /// @notice The victim can redeem shares after the attacker's exit.
-    function testVictimCanRedeemAfterAttackerExit() external {
+    function testVictimReceivesExpectedAssetsAndVirtualSharesRetainValue()
+        external
+    {
         ShareVaultSecure vault = new ShareVaultSecure();
 
         SecureVaultActor attacker = new SecureVaultActor(vault);
@@ -128,22 +131,72 @@ contract ShareVaultSecureTest {
         attacker.donate(1 ether);
         victim.deposit(1 ether);
 
-        uint256 attackerShares = vault.shares(address(attacker));
-        uint256 victimShares = vault.shares(address(victim));
-
-        attacker.withdraw(attackerShares);
+        attacker.withdraw(vault.shares(address(attacker)));
 
         uint256 victimAssetsReceived =
-            victim.withdraw(victimShares);
+            victim.withdraw(vault.shares(address(victim)));
 
         require(
-            victimAssetsReceived > 0,
-            "VICTIM_RECEIVED_NO_ASSETS"
+            victimAssetsReceived == 1 ether - 1 wei,
+            "UNEXPECTED_VICTIM_WITHDRAWAL"
         );
 
         require(
             vault.totalSupply() == 0,
             "SUPPLY_NOT_ZERO"
+        );
+
+        require(
+            vault.totalAssets() == 0.5 ether + 1 wei,
+            "UNEXPECTED_VIRTUAL_ASSET_RESIDUAL"
+        );
+    }
+
+    function testDepositSlippageProtection() external {
+        ShareVaultSecure vault = new ShareVaultSecure();
+        SecureVaultActor user = new SecureVaultActor(vault);
+
+        vm.deal(address(user), 1 ether);
+
+        vm.expectRevert(
+            ShareVaultSecure.SlippageExceeded.selector
+        );
+
+        user.depositWithMinShares(1 ether, type(uint256).max);
+
+        require(
+            address(vault).balance == 0,
+            "FAILED_DEPOSIT_CHANGED_VAULT_BALANCE"
+        );
+    }
+
+    function testWithdrawalSlippageProtection() external {
+        ShareVaultSecure vault = new ShareVaultSecure();
+        SecureVaultActor user = new SecureVaultActor(vault);
+
+        vm.deal(address(user), 1 ether);
+
+        user.deposit(1 ether);
+
+        uint256 userShares = vault.shares(address(user));
+
+        vm.expectRevert(
+            ShareVaultSecure.SlippageExceeded.selector
+        );
+
+        user.withdrawWithMinAssets(
+            userShares,
+            1 ether + 1 wei
+        );
+
+        require(
+            vault.shares(address(user)) == userShares,
+            "SHARES_CHANGED_AFTER_REVERT"
+        );
+
+        require(
+            vault.totalAssets() == 1 ether,
+            "ASSETS_CHANGED_AFTER_REVERT"
         );
     }
 }
