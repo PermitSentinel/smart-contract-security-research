@@ -70,7 +70,7 @@ The mitigation is evaluated against the same general attack sequence used agains
 | Donation inflation attack | PASS |
 | Normal deposit and withdrawal | PASS |
 
-The attack test confirms that the victim receives zero shares and the attacker extracts the vault's assets.
+The attack test reproduces zero-share victim deposits and unauthorized extraction of assets in the intentionally vulnerable educational implementation.
 
 ### Hardened Implementation
 
@@ -82,9 +82,20 @@ The attack test confirms that the victim receives zero shares and the attacker e
 | Deposit slippage protection | PASS |
 | Withdrawal slippage protection | PASS |
 
+### Fuzz Testing
+
+Two fuzz properties were evaluated with 1,000 runs each:
+
+| Property | Fuzz Runs | Result |
+|---|---:|---|
+| Donation cannot create a successful zero-share deposit | 1,000 | PASS |
+| Successful deposits cannot underpay requested shares | 1,000 | PASS |
+
+The fuzz tests cover bounded input ranges and are not an exhaustive proof of all possible contract behaviors.
+
 ### Exact Financial Outcome
 
-For the tested scenario:
+For the specific donation attack scenario:
 
 - Attacker's initial balance: 1 ETH + 1 wei
 - Attacker's initial deposit: 1 wei
@@ -95,9 +106,9 @@ For the tested scenario:
 - Victim's withdrawal: 1 ETH - 1 wei
 - Residual vault balance: 0.5 ETH + 1 wei
 
-The residual balance reflects the virtual-share accounting offset and is not withdrawable through the implemented user withdrawal mechanism.
+The residual balance reflects the virtual accounting offsets and is not withdrawable through the implemented user withdrawal mechanism.
 
-These values describe this particular test configuration and should not be generalized to all possible deposits, donations, or vault implementations.
+These figures apply only to the tested scenario.
 
 ## 5. Build and Test
 
@@ -109,9 +120,19 @@ Requirements:
 Execute:
 
 ```bash
+
 forge clean
 forge build --force -vvv
-forge test -vvv
+
+# Full deterministic and fuzz test suite
+forge test --fuzz-runs 1000 -vvv
+
+# Run fuzz tests independently
+forge test \
+  --match-contract ShareVaultFuzzTest \
+  --fuzz-runs 1000 \
+  -vvv
+
 ```
 
 ### Verified Test Results
