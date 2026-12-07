@@ -282,7 +282,7 @@ The research workflow consists of:
 
 ---
 
-**Author:** Independent Smart Contract Security Researcher
+**Author:** Permit Sentinel
 
 **Focus:** Solidity | EVM | DeFi Security | Foundry | Vulnerability Research
 
