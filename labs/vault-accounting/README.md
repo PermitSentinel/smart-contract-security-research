@@ -110,6 +110,45 @@ The residual balance reflects the virtual accounting offsets and is not withdraw
 
 These figures apply only to the tested scenario.
 
+### Stateful Invariant Testing
+
+The hardened vault was evaluated using Foundry stateful invariant testing.
+
+**Configuration:**
+- Invariant runs: 128
+- Sequence depth: 32
+- Total handler calls: 4,096
+- Tracked actors: 3
+- Unexpected reverts: 0
+
+**Handler operations:**
+
+| Operation | Calls |
+|---|---:|
+| Deposit | 1,359 |
+| Donation | 1,394 |
+| Withdraw | 1,343 |
+| Total | 4,096 |
+
+**Verified invariants:**
+
+| Invariant | Result |
+|---|---|
+| Total supply equals the sum of tracked user shares | PASS |
+| Nonzero share supply requires nonzero vault assets | PASS |
+
+All 4,096 handler calls completed without unexpected reverts.
+
+The test uses bounded native ETH operations and three independent test actors. It does not establish exhaustive correctness or cover external strategies, ERC-20 behavior, or arbitrary production protocol integrations.
+
+**Execution command:**
+
+```bash
+forge test --match-contract ShareVaultInvariantTest -vvv
+```
+
+
+
 ## 5. Build and Test
 
 Requirements:
