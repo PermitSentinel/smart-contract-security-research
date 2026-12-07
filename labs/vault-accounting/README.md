@@ -1,97 +1,179 @@
-# Vault Share Accounting – Foundry Security Lab
+# Vault Accounting Security Lab
 
-**Category:** Smart Contract Security  
-**Platform:** EVM  
-**Language:** Solidity  
-**Testing Framework:** Foundry  
-**Research Focus:** Vault Accounting, Share Management, Invariant Testing
+**Research Domain:** Smart Contract Security / DeFi  
+**Language:** Solidity 0.8.24  
+**Framework:** Foundry 1.10.1  
+**Environment:** Local EVM Testing  
+**Status:** Reproducible Educational Security Research
 
 ## 1. Overview
 
-This laboratory demonstrates a systematic approach to testing accounting properties in Solidity-based vault contracts.
+This laboratory investigates donation-based share price manipulation in a simplified ETH vault.
 
-The objective is to examine how deposits, withdrawals, and share conversions affect the consistency of recorded assets and user ownership.
+It demonstrates how an attacker can manipulate the initial exchange rate of a vault, causing a victim to receive zero shares despite depositing assets.
 
-The project uses a self-contained educational vault implementation and reproducible Foundry tests.
+Two implementations are evaluated:
 
-It does not represent an audit of a production protocol or a confirmed vulnerability disclosure.
+- `ShareVault.sol`: Intentionally vulnerable reference implementation.
+- `ShareVaultSecure.sol`: Hardened educational implementation using virtual assets, virtual shares, and slippage protection.
 
-## 2. Security Objectives
+The objective is to demonstrate vulnerability reproduction, mitigation analysis, and financial impact validation through executable Foundry tests.
 
-The laboratory focuses on the following properties:
+This is an educational research project, not a production audit or a claim that either implementation is production-ready.
 
-- Consistency between recorded assets and actual vault holdings.
-- Correct share issuance during deposits.
-- Correct asset redemption during withdrawals.
-- Preservation of accounting consistency after repeated operations.
-- Protection against unsupported direct asset transfers.
-- Detection of rounding-related edge cases.
+## 2. Vulnerability: Donation-Based Share Inflation
 
-## 3. Testing Strategy
+The vulnerable implementation calculates shares using:
 
-The implementation will be evaluated through:
+```solidity
+sharesMinted = (msg.value * totalSupply) / assetsBefore;
+```
 
-**Functional Tests**
-- Initial deposit
-- Multiple deposits
-- Partial withdrawal
-- Full withdrawal
+An attacker can manipulate the exchange rate by making an initial deposit followed by a direct ETH donation.
 
-**Property-Based Tests**
-- Deposit and withdrawal consistency
-- Asset and share accounting
-- Repeated transaction behavior
-- Boundary-value analysis
+### Attack Scenario
 
-**Accounting Invariant**
+1. Attacker deposits 1 wei.
+2. Attacker donates 1 ETH directly to the vault.
+3. Victim deposits 1 ETH.
+4. Integer division causes the victim to receive zero shares.
+5. Attacker withdraws the assets represented by the initial share.
 
-For this simplified vault, which holds all recognized assets directly and has no external strategies:
+### Demonstrated Impact
 
-`totalAssets == address(vault).balance`
+The laboratory reproduces a scenario in which the attacker receives the victim's deposited ETH while retaining the effect of the initial donation.
 
-This invariant is specific to the laboratory model and must not be blindly applied to production vaults that manage external strategies or receivables.
+This confirms the vulnerability in the intentionally vulnerable educational implementation.
 
-## 4. Project Structure
+## 3. Mitigation Approach
+
+The hardened implementation introduces:
+
+- Virtual assets.
+- Virtual shares.
+- Zero-share deposit rejection.
+- Minimum shares-out protection.
+- Minimum assets-out protection.
+- Full-precision multiplication and division.
+- Checks-effects-interactions ordering.
+
+The virtual accounting offsets reduce the profitability of donation-based inflation attacks.
+
+The mitigation is evaluated against the same general attack sequence used against the vulnerable implementation.
+
+## 4. Experimental Results
+
+### Vulnerable Implementation
+
+| Test | Result |
+|---|---|
+| Donation inflation attack | PASS |
+| Normal deposit and withdrawal | PASS |
+
+The attack test confirms that the victim receives zero shares and the attacker extracts the vault's assets.
+
+### Hardened Implementation
+
+| Test | Result |
+|---|---|
+| Victim receives nonzero shares | PASS |
+| Attacker experiences a loss in the tested scenario | PASS |
+| Victim withdrawal and residual accounting | PASS |
+| Deposit slippage protection | PASS |
+| Withdrawal slippage protection | PASS |
+
+### Exact Financial Outcome
+
+For the tested scenario:
+
+- Attacker's initial balance: 1 ETH + 1 wei
+- Attacker's initial deposit: 1 wei
+- Attacker's donation: 1 ETH
+- Victim's deposit: 1 ETH
+- Attacker's withdrawal: 0.5 ETH + 1 wei
+- Attacker's net loss: 0.5 ETH
+- Victim's withdrawal: 1 ETH - 1 wei
+- Residual vault balance: 0.5 ETH + 1 wei
+
+The residual balance reflects the virtual-share accounting offset and is not withdrawable through the implemented user withdrawal mechanism.
+
+These values describe this particular test configuration and should not be generalized to all possible deposits, donations, or vault implementations.
+
+## 5. Build and Test
+
+Requirements:
+
+- Foundry
+- Solidity 0.8.24
+
+Execute:
+
+```bash
+forge clean
+forge build --force -vvv
+forge test -vvv
+```
+
+### Verified Test Results
+
+The repository was cloned from GitHub and tested in a clean local environment.
+
+- Compiler: Solidity 0.8.24
+- Optimizer: Enabled
+- Optimizer runs: 200
+- Test suites: 2
+- Total tests: 7
+- Passed: 7
+- Failed: 0
+
+## 6. Project Structure
 
 ```text
 vault-accounting/
 ├── README.md
 ├── foundry.toml
 ├── src/
-│   └── ShareVault.sol
+│   ├── ShareVault.sol
+│   └── ShareVaultSecure.sol
 └── test/
-    └── ShareVault.t.sol
+    ├── ShareVault.t.sol
+    └── ShareVaultSecure.t.sol
 ```
 
-## 5. Execution
+## 7. Limitations
 
-The laboratory is designed to run with Foundry.
+This laboratory uses native ETH and a simplified single-vault accounting model.
 
-```bash
-forge build
-forge test -vvv
-```
+It does not cover:
 
-## 6. Evidence and Reproducibility
+- ERC-20 token behavior
+- External yield strategies
+- Multi-asset accounting
+- Oracle integrations
+- Production access-control architectures
+- Stateful fuzzing and exhaustive invariant verification
+- All possible reentrancy and denial-of-service scenarios
 
-Each test should be reproducible and include:
+The mitigation is not a universal security guarantee.
 
-- Solidity compiler version
-- Foundry version
-- Test execution command
-- Test results
-- Relevant source code
+The custom full-precision arithmetic implementation and the hardened vault require further independent review before any production use.
 
-No third-party protocol, mocked oracle, or mocked production dependency is used as evidence of a real-world vulnerability in this laboratory.
+## 8. Research Methodology
 
-## 7. Research Scope
+The research workflow consists of:
 
-This project demonstrates practical security testing methodology and should be considered an educational reference implementation.
-
-Any production vulnerability hypothesis requires independent validation against the actual target implementation and its relevant deployed dependencies.
+1. Identifying the vulnerable accounting operation.
+2. Constructing a reproducible attack scenario.
+3. Measuring attacker and victim financial outcomes.
+4. Developing an independent mitigation.
+5. Replaying the attack against the modified implementation.
+6. Verifying exact accounting values and slippage constraints.
+7. Documenting limitations and reproducibility requirements.
 
 ---
 
-**Author:** Independent Smart Contract Security Researcher
+**Author:** Permit Sentinel
 
-**Focus:** Solidity | EVM | Foundry | DeFi Security
+**Focus:** Solidity | EVM | DeFi Security | Foundry | Vulnerability Research
+
+*This project is an educational security laboratory. It does not constitute a formal audit of any production protocol.*
