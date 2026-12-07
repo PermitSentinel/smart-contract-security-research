@@ -1,39 +1,20 @@
 
-# Smart Contract Security Research
+# Smart Contract Security Research Portfolio
 
 **EVM | Solidity | DeFi Security | Foundry | Vulnerability Research**
 
 Independent security research focused on EVM-based systems, Solidity smart contracts, and DeFi protocol architectures.
 
-This repository documents practical security research, reproducible vulnerability scenarios, mitigation analysis, and automated testing.
+This repository contains reproducible security experiments, vulnerability analysis, mitigation research, and automated testing.
 
-## About My Research
+## Featured Project
 
-My primary research interests include:
+### Vault Accounting Security Lab
 
-- Smart Contract Security
-- DeFi Protocol Accounting
-- Vault and Lending Mechanisms
-- EVM Execution and State Transitions
-- Economic Attack Surface Analysis
-- Cross-Contract Interactions
-- Fuzz Testing and Stateful Invariants
-- Adversarial Security Testing
+Research into donation-based share inflation in ETH vaults.
 
-## Featured Security Research
-
-### 1. Vault Accounting Security Lab
-
-**Donation-Based Share Inflation and Mitigation Analysis**
-
-A reproducible Foundry laboratory demonstrating how donation-based share price manipulation can cause zero-share deposits.
-
-The project includes:
-
-- Intentionally vulnerable reference implementation
-- Hardened educational implementation
-- Reproducible attack scenario
-- Exact attacker and victim accounting
+**Technical coverage:**
+- Donation-based share price manipulation
 - Virtual assets and virtual shares
 - Slippage protection
 - Full-precision arithmetic
@@ -41,82 +22,56 @@ The project includes:
 - Stateful invariant testing
 - Adversarial reentrancy testing
 
-**Technical results from the recorded test run:**
+**Recorded verification results:**
+- 12 Foundry test entries passed
+- 2,000 fuzz executions
+- 128 invariant runs
+- 4,096 invariant handler calls
+- 0 test failures
 
-| Metric | Result |
-|---|---:|
-| Foundry test entries passed | 12 |
-| Failed tests | 0 |
-| Fuzz executions | 2,000 |
-| Stateful invariant runs | 128 |
-| Sequence depth | 32 |
-| Invariant handler calls | 4,096 |
-| Unexpected invariant reverts | 0 |
+[View the complete Vault Accounting Lab](labs/vault-accounting/README.md)
 
-**Environment:**
-- Solidity 0.8.24
-- Foundry 1.10.1
-- Optimizer enabled
-- Optimizer runs: 200
-
-[Explore Vault Accounting Security Lab](labs/vault-accounting/README.md)
-
-[View Vulnerable Implementation](labs/vault-accounting/src/ShareVault.sol)
-
-[View Hardened Implementation](labs/vault-accounting/src/ShareVaultSecure.sol)
-
-## Research Notes
+## Research Reports
 
 ### Vault Accounting Security Methodology
 
-A technical methodology covering accounting invariants, asset flows, state transitions, threat modeling, and reproducible vulnerability validation.
-
-[Read Research Methodology](research/vault-accounting-security-methodology.md)
+[Read the report](research/vault-accounting-security-methodology.md)
 
 ### Reentrancy Security Analysis
 
-An adversarial callback analysis examining recursive withdrawal attempts and checks-effects-interactions ordering in two educational vault implementations.
+[Read the report](research/vault-reentrancy-analysis.md)
 
-[Read Reentrancy Analysis](research/vault-reentrancy-analysis.md)
+## Technical Skills
 
-## Security Testing Methodology
-
-My research workflow emphasizes reproducibility and technical evidence:
-
-1. Review architecture, documentation, and known issues.
-2. Identify critical state transitions and asset flows.
-3. Analyze trust boundaries and external interactions.
-4. Develop specific vulnerability hypotheses.
-5. Reproduce relevant scenarios using executable tests.
-6. Measure financial impact and accounting changes.
-7. Evaluate mitigations against the original scenario.
-8. Add fuzz and stateful invariant tests.
-9. Document findings, assumptions, and limitations.
-
-## Technical Toolkit
-
-| Category | Technologies |
+| Domain | Technologies |
 |---|---|
 | Smart Contracts | Solidity, EVM |
 | Security Testing | Foundry, Forge, Hardhat |
-| Analysis | Vulnerability Research, Invariant Testing |
-| Development | Git, GitHub, Bash |
-| Environment | Linux, Kali Linux |
+| Security Research | DeFi, Accounting, Reentrancy |
+| Testing | Fuzzing, Stateful Invariants, PoC |
+| Environment | Linux, Kali Linux, Git |
 
-## Important Scope and Disclosure
+## Research Methodology
 
-The featured vault laboratory is a self-contained educational research project.
+1. Architecture and trust-boundary review.
+2. Documentation and known-issue analysis.
+3. Asset-flow and state-transition analysis.
+4. Vulnerability hypothesis development.
+5. Reproducible PoC development.
+6. Financial impact validation.
+7. Mitigation analysis and regression testing.
 
-It is not a formal audit of a production protocol and does not represent a confirmed vulnerability disclosure against an external project.
+## Scope and Limitations
 
-The current tests use local EVM execution and a simplified native ETH vault model. Production fork validation, external strategy integrations, and broader cross-contract security scenarios require additional research.
+The featured Vault project is an educational research laboratory, not a production protocol audit.
 
-The hardened implementation is not independently audited or intended for production deployment.
+Its current evidence is based on local EVM execution. Production fork validation, external strategy integrations, and broader cross-contract security testing remain additional research areas.
+
+The hardened implementation has not received an independent production security audit.
 
 ## Collaboration
 
-Interested in contributing to:
-
+Interested in:
 - Smart Contract Security Research
 - DeFi Protocol Security Reviews
 - Solidity Vulnerability Analysis
@@ -127,4 +82,4 @@ Interested in contributing to:
 
 ---
 
-*Evidence-driven research. Reproducible tests. Responsible disclosure.*
+*Evidence-driven research. Reproducible testing. Responsible disclosure.*
