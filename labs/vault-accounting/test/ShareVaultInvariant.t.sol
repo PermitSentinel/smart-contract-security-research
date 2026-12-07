@@ -6,7 +6,6 @@ import "../src/ShareVaultSecure.sol";
 
 interface VmInvariant {
     function deal(address account, uint256 newBalance) external;
-    function targetContract(address target) external;
 }
 
 /// @notice Independent user actor for stateful vault testing.
@@ -73,15 +72,18 @@ contract VaultInvariantHandler {
         uint256 supplyBefore = vault.totalSupply();
         uint256 assetsBefore = vault.totalAssets();
 
-        // Fund the actor in the test environment.
         vm.deal(
             address(actor),
             address(actor).balance + amount
         );
 
-        (bool success, ) = address(actor).call(
-            abi.encodeCall(InvariantVaultActor.deposit, (amount))
-        );
+        (bool success, bytes memory returnData) =
+            address(actor).call(
+                abi.encodeCall(
+                    InvariantVaultActor.deposit,
+                    (amount)
+                )
+            );
 
         if (success) {
             uint256 sharesAfter = vault.shares(address(actor));
@@ -99,7 +101,12 @@ contract VaultInvariantHandler {
 
             successfulDeposits++;
         } else {
-            // A reverted deposit must not change vault accounting.
+            require(
+                _selector(returnData) ==
+                    ShareVaultSecure.ZeroShares.selector,
+                "UNEXPECTED_DEPOSIT_REVERT"
+            );
+
             require(
                 vault.shares(address(actor)) == sharesBefore,
                 "FAILED_DEPOSIT_CHANGED_USER_SHARES"
@@ -135,7 +142,10 @@ contract VaultInvariantHandler {
         );
 
         (bool success, ) = address(actor).call(
-            abi.encodeCall(InvariantVaultActor.donate, (amount))
+            abi.encodeCall(
+                InvariantVaultActor.donate,
+                (amount)
+            )
         );
 
         require(success, "HANDLER_DONATION_FAILED");
@@ -166,12 +176,13 @@ contract VaultInvariantHandler {
         uint256 supplyBefore = vault.totalSupply();
         uint256 assetsBefore = vault.totalAssets();
 
-        (bool success, ) = address(actor).call(
-            abi.encodeCall(
-                InvariantVaultActor.withdraw,
-                (sharesToBurn)
-            )
-        );
+        (bool success, bytes memory returnData) =
+            address(actor).call(
+                abi.encodeCall(
+                    InvariantVaultActor.withdraw,
+                    (sharesToBurn)
+                )
+            );
 
         if (success) {
             require(
@@ -188,7 +199,12 @@ contract VaultInvariantHandler {
 
             successfulWithdrawals++;
         } else {
-            // A failed withdrawal must preserve accounting state.
+            require(
+                _selector(returnData) ==
+                    ShareVaultSecure.ZeroAssets.selector,
+                "UNEXPECTED_WITHDRAW_REVERT"
+            );
+
             require(
                 vault.shares(address(actor)) == sharesBefore,
                 "FAILED_WITHDRAW_CHANGED_USER_SHARES"
@@ -206,25 +222,33 @@ contract VaultInvariantHandler {
         }
     }
 
-    /// @notice Sum all shares owned by the three tracked actors.
+    /// @notice Sum all shares owned by tracked actors.
     function sumActorShares() external view returns (uint256 total) {
         for (uint256 i; i < ACTOR_COUNT; i++) {
             total += vault.shares(address(actors[i]));
         }
     }
 
-    function actorAt(uint256 index) external view returns (address) {
-        require(index < ACTOR_COUNT, "INVALID_ACTOR_INDEX");
-        return address(actors[index]);
+    /// @dev Extract the first four bytes of revert data.
+    function _selector(
+        bytes memory returnData
+    ) private pure returns (bytes4 result) {
+        if (returnData.length < 4) {
+            return bytes4(0);
+        }
+
+        assembly {
+            result := mload(add(returnData, 32))
+        }
     }
 }
 
 /// @notice Stateful invariants for the hardened educational vault.
 contract ShareVaultInvariantTest {
-    address private constant HEVM_ADDRESS =
-        address(uint160(uint256(keccak256("hevm cheat code"))));
-
-    VmInvariant private constant vm = VmInvariant(HEVM_ADDRESS);
+    struct FuzzSelector {
+        address addr;
+        bytes4[] selectors;
+    }
 
     ShareVaultSecure private vault;
     VaultInvariantHandler private handler;
@@ -232,13 +256,43 @@ contract ShareVaultInvariantTest {
     function setUp() public {
         vault = new ShareVaultSecure();
         handler = new VaultInvariantHandler(vault);
+    }
 
-        // Only the handler's public actions are fuzzed.
-        vm.targetContract(address(handler));
+    /// @notice Tell Foundry which contract should receive fuzzed calls.
+    function targetContracts()
+        external
+        view
+        returns (address[] memory targetedContracts)
+    {
+        targetedContracts = new address[](1);
+        targetedContracts[0] = address(handler);
+    }
+
+    /// @notice Restrict invariant calls to state-changing handler actions.
+    function targetSelectors()
+        external
+        view
+        returns (FuzzSelector[] memory targetedSelectors)
+    {
+        targetedSelectors = new FuzzSelector[](1);
+
+        bytes4[] memory selectors = new bytes4[](3);
+
+        selectors[0] = VaultInvariantHandler.deposit.selector;
+        selectors[1] = VaultInvariantHandler.donate.selector;
+        selectors[2] = VaultInvariantHandler.withdraw.selector;
+
+        targetedSelectors[0] = FuzzSelector({
+            addr: address(handler),
+            selectors: selectors
+        });
     }
 
     /// @notice Every outstanding share must belong to a tracked actor.
-    function invariant_TotalSupplyMatchesTrackedUserShares() external view {
+    function invariant_TotalSupplyMatchesTrackedUserShares()
+        external
+        view
+    {
         require(
             vault.totalSupply() == handler.sumActorShares(),
             "TOTAL_SUPPLY_DOES_NOT_MATCH_USER_SHARES"
@@ -246,7 +300,10 @@ contract ShareVaultInvariantTest {
     }
 
     /// @notice Outstanding shares must be backed by nonzero vault assets.
-    function invariant_NonzeroSupplyRequiresAssets() external view {
+    function invariant_NonzeroSupplyRequiresAssets()
+        external
+        view
+    {
         if (vault.totalSupply() > 0) {
             require(
                 vault.totalAssets() > 0,
@@ -254,5 +311,4 @@ contract ShareVaultInvariantTest {
             );
         }
     }
-
 }
