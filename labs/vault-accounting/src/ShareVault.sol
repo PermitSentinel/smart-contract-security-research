@@ -1,15 +1,13 @@
 
-// SPDX-License-Identifier: MIT
+ // SPDX-License-Identifier: MIT
 pragma solidity 0.8.24;
 
 /// @title ShareVault
 /// @notice Educational vault for studying share accounting.
-/// @dev INTENTIONALLY VULNERABLE. Not for production use.
+/// @dev INTENTIONALLY VULNERABLE. Never use in production.
 ///
-/// This implementation demonstrates how direct asset donations
-/// can manipulate share pricing and result in zero-share deposits.
-///
-/// A later test will reproduce the accounting attack scenario.
+/// Demonstrates donation-based share price manipulation
+/// and zero-share deposit vulnerabilities.
 contract ShareVault {
     mapping(address => uint256) public shares;
 
@@ -56,7 +54,7 @@ contract ShareVault {
             if (assetsBefore == 0) revert EmptyVault();
 
             // INTENTIONALLY VULNERABLE:
-            // A direct donation can manipulate this exchange rate.
+            // A direct donation can manipulate the exchange rate.
             sharesMinted =
                 (msg.value * totalSupply) / assetsBefore;
         }
@@ -90,13 +88,15 @@ contract ShareVault {
         shares[msg.sender] -= sharesToBurn;
         totalSupply -= sharesToBurn;
 
+        // Emit before external interaction to preserve log ordering.
+        // If the transfer fails, this event is reverted as well.
+        emit Withdraw(msg.sender, sharesToBurn, assetsOut);
+
         (bool success, ) = payable(msg.sender).call{
             value: assetsOut
         }("");
 
         if (!success) revert TransferFailed();
-
-        emit Withdraw(msg.sender, sharesToBurn, assetsOut);
     }
 
     /// @notice Accepts direct ETH transfers and donations.
