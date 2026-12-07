@@ -12,3 +12,9 @@ optimizer_runs = 200
 
 [fuzz]
 runs = 256
+
+[invariant]
+runs = 128
+depth = 32
+fail_on_revert = true
+shrink_run_limit = 5000
